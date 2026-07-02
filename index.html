@@ -62,7 +62,7 @@
     overflow:hidden;
     border-radius: 18px;
     cursor: crosshair;
-    touch-action: none;
+    touch-action: pan-y;
     background-color: #fff;
     background-size: 100% 100%;
     background-position: center;
@@ -87,6 +87,7 @@
   /* PIN IMPLEMENTATION WITH PERMANENT NAME & CLOUD BUBBLE */
   /* แก้ไข: เดิม .pin (popIn) และ .pin .bob ต่างก็ translate(-50%,-100%) ซ้อนกัน ทำให้หมุดสุดท้ายเยื้องจากจุดที่เลือกไว้ตอนพรีวิว ตอนนี้เหลือ offset เดียวที่ .bob ให้ตรงกับหมุดพรีวิว */
   .pin{ position:absolute; left:0; top:0; animation: popIn .25s ease-out both; z-index:5; user-select:none; -webkit-user-select:none; }
+  .pin.show-tag{ z-index:60; }
   .pin .bob{ animation: bob 3s ease-in-out infinite; display: flex; flex-direction: column; align-items: center; }
   
   .pin .permanent-name {
@@ -242,7 +243,7 @@ color: #e11d2e;    font-size: 10px;
     <h2 class="font-display text-base font-bold mb-1">💌 ฝากข้อความถึงเพิร์ธแซนต้าโดเมียร์ (Wish Wall)</h2>
     <p class="text-xs text-[var(--muted)] mb-4 font-th">เขียนคำอวยพรหรือความรู้สึกสั้นๆ ให้ครอบครัวเรากัน</p>
   
-    <input id="wishName" type="text" maxlength="20" placeholder="ชื่อ aka / แอค X (ไม่บังคับ)" class="w-full mb-2 px-3 py-2.5 text-sm outline-none font-th" />
+    <input id="wishName" type="text" maxlength="50" placeholder="ชื่อ aka / แอค X (ไม่บังคับ)" class="w-full mb-2 px-3 py-2.5 text-sm outline-none font-th" />
     <textarea id="wishMsg" maxlength="140" rows="3" placeholder="พิมพ์ข้อความของคุณ… (ไม่เกิน 140 ตัวอักษร)" class="w-full mb-3 px-3 py-2.5 text-sm outline-none resize-none font-th"></textarea>
     <button id="wishSubmit" disabled class="w-full py-2.5 rounded-lg font-th font-semibold text-sm bg-[var(--line)] text-[var(--muted)] cursor-not-allowed transition-all">
       ส่งความรักเลย
@@ -609,6 +610,7 @@ function commitGhostPlacement(clientX, clientY){
 mapWrap.addEventListener("click", (e) => {
   if(!placingMode) return;
   if(e.target.closest(".pin")) return;
+  if(!confirmBar.classList.contains("hidden")) return;
   // แก้ไข: ถ้าเป็นการแตะบนมือถือ ให้ touchend เป็นคนจัดการแทน เพื่อใช้พิกัดนิ้วที่แม่นยำกว่า
   if(e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents) return;
 
@@ -621,7 +623,6 @@ mapWrap.addEventListener("touchend", (e) => {
   if(!confirmBar.classList.contains("hidden")) return; // มีหมุดค้างรอยืนยันอยู่แล้ว ไม่ต้องวางซ้ำ
   const touch = e.changedTouches[0];
   if(!touch) return;
-  e.preventDefault(); // กันไม่ให้ synthetic click ยิงซ้ำด้วยพิกัดที่อาจคลาดเคลื่อน
   commitGhostPlacement(touch.clientX, touch.clientY);
 });
 
@@ -749,7 +750,6 @@ function renderPins(){
       if(placingMode) return;
       if(e.pointerType === "mouse" && e.button !== 0) return;
 
-      e.preventDefault();
       e.stopPropagation();
       longPressFired = false;
       pressCanceled = false;
@@ -760,7 +760,6 @@ function renderPins(){
       if(placingMode) return;
       if(e.pointerType === "mouse" && e.button !== 0) return;
 
-      e.preventDefault();
       e.stopPropagation();
       cancelPress();
 
@@ -817,7 +816,7 @@ wishMsg.addEventListener("input", validateWishForm);
 wishSubmit.addEventListener("click", () => {
   if(wishSubmit.disabled) return; // แก้ไข: นำ !selectedWishSide ออกเพื่อให้ส่งข้อความรวมได้สำเร็จ
   const msg = {
-    name: wishName.value.trim().slice(0,20) || "เดวิลจิ๋วไม่เผยตัว",
+    name: wishName.value.trim().slice(0,50) || "เดวิลจิ๋วไม่เผยตัว",
     msg: wishMsg.value.trim().slice(0,140),
     side: "all", // ปรับเป็นค่ากลางทั้งหมด
     ts: Date.now(),
