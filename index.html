@@ -726,9 +726,13 @@ function renderPins(){
     `;
 
     let pressTimer;
+    let longPressFired = false;
+    let pressCanceled = false;
     const startPress = () => {
       if(p.owner === ownerId){
+        cancelPress();
         pressTimer = setTimeout(() => {
+          longPressFired = true;
           if(confirm("คุณต้องการลบหมุดนี้ของคุณใช่หรือไม่?")){
             PinStore.remove(id);
             toast("ลบหมุดของคุณเรียบร้อยแล้ว");
@@ -736,12 +740,45 @@ function renderPins(){
         }, 800);
       }
     };
-    const cancelPress = () => clearTimeout(pressTimer);
+    const cancelPress = () => {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+    };
     
-    pinEl.addEventListener("mousedown", startPress);
-    pinEl.addEventListener("mouseup", cancelPress);
-    pinEl.addEventListener("touchstart", (e) => { pinEl.classList.toggle("show-tag"); startPress(); }, {passive:true});
-    pinEl.addEventListener("touchend", cancelPress);
+    pinEl.addEventListener("pointerdown", (e) => {
+      if(placingMode) return;
+      if(e.pointerType === "mouse" && e.button !== 0) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      longPressFired = false;
+      pressCanceled = false;
+      startPress();
+    });
+
+    pinEl.addEventListener("pointerup", (e) => {
+      if(placingMode) return;
+      if(e.pointerType === "mouse" && e.button !== 0) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      cancelPress();
+
+      if(pressCanceled) return;
+      if(longPressFired) return;
+      document.querySelectorAll(".pin.show-tag").forEach(openPin => {
+        if(openPin !== pinEl) openPin.classList.remove("show-tag");
+      });
+      pinEl.classList.add("show-tag");
+    });
+
+    const cancelPinPress = () => {
+      pressCanceled = true;
+      cancelPress();
+    };
+
+    pinEl.addEventListener("pointercancel", cancelPinPress);
+    pinEl.addEventListener("pointerleave", cancelPinPress);
     
     pinLayer.appendChild(pinEl);
   });
@@ -766,6 +803,12 @@ function renderPins(){
     pinListEl.appendChild(row);
   });
 }
+
+document.addEventListener("pointerdown", (e) => {
+  if(e.target.closest(".pin")) return;
+  document.querySelectorAll(".pin.show-tag")
+    .forEach(pin => pin.classList.remove("show-tag"));
+});
 
 /* ---------- 10. REAL-TIME WISH WALL RENDERING ---------------------------- */
 wishName.addEventListener("input", validateWishForm);
