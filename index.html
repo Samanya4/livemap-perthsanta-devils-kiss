@@ -290,7 +290,7 @@ color: #e11d2e;    font-size: 10px;
     <p class="text-xs text-[var(--muted)] mb-4 font-th">กรอกข้อมูลให้ครบถ้วนเพื่อแสดงสัญลักษณ์ของคุณบนแผนที่</p>
     
     <label class="text-[11px] font-bold tracking-wider text-neutral-500 uppercase font-th">ชื่อ aka / แอค X <span class="text-red-500">*</span></label>
-    <input id="nameInput" type="text" maxlength="24" placeholder="เช่น fah_perthsanta" class="w-full mt-1.5 mb-4 px-3 py-2.5 text-sm outline-none font-th" />
+    <input id="nameInput" type="text" maxlength="50" placeholder="เช่น fah_perthsanta" class="w-full mt-1.5 mb-4 px-3 py-2.5 text-sm outline-none font-th" />
     
     <label class="text-[11px] font-bold tracking-wider text-neutral-500 uppercase font-th">เพิร์ธแซนต้า <span class="text-red-500">*</span></label>
     <div class="grid grid-cols-2 gap-2 mt-1.5 mb-4">
@@ -632,7 +632,7 @@ confirmNo.addEventListener("click", cancelPlacement);
 confirmYes.addEventListener("click", () => {
   if(!pendingPin) return;
   const pin = {
-    name: nameInput.value.trim().slice(0,24),
+    name: nameInput.value.trim().slice(0,50),
     emoji: selectedEmoji,
     position: positionSelect.value || "fan",
     miniWish: miniWishInput.value.trim().slice(0,20) || "",
