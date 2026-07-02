@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>🔮 PERTH SANTA — Concert Predictor</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<style>
+  :root{
+    --bg:        #322C2B;
+    --paper:     #ffffff;
+    --line:      #ececec;
+    --ink:       #171414;
+    --muted:     #8b8080;
+    --red:       #e11d2e;
+    --red-soft:  #fff1f2;
+  }
+  body{
+    font-family:'Poppins', sans-serif;
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  .font-th{ font-family:'Prompt', sans-serif; }
+  .font-display{ font-family:'Prompt', sans-serif; letter-spacing:.01em; }
+  .card{
+    background: var(--paper);
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 30px -18px rgba(0,0,0,.08);
+  }
+  input[type="text"]:focus{ outline:none; border-color:var(--red); box-shadow:0 0 0 3px var(--red-soft); }
+  .fade-up{ animation: fadeUp .45s ease both; }
+  @keyframes fadeUp{ from{ opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+</style>
+</head>
+<body class="bg-[#803D3B] pb-12">
+
+<header class="border-b border-[var(--line)] bg-white/70 backdrop-blur sticky top-0 z-50">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+    <div class="fade-up">
+      <a href="index.html" class="inline-flex items-center text-xs font-semibold text-[var(--red)] hover:underline font-th mb-1">
+        ⬅ กลับหน้าปักหมุดที่นั่ง
+      </a>
+      <h1 class="font-display text-lg sm:text-xl font-800 tracking-tight text-neutral-900">
+        🔮 PERTH SANTA <span class="text-[var(--red)]">PREDICTOR</span>
+      </h1>
+      <p class="font-th text-[var(--muted)] text-[11px] sm:text-xs">เดาใจลิสต์เพลง และ เซอร์ไพรส์เกสต์ในคอนเสิร์ต #PerthSantaConcert</p>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+  
+  <section class="card rounded-2xl p-5 fade-up space-y-4">
+    <div>
+      <h2 class="font-display text-base font-bold flex items-center gap-2 text-neutral-800">
+        🎵 1. เดา Playlist เพลงที่จะร้อง
+      </h2>
+      <p class="text-xs font-th text-[var(--muted)]">พิมพ์ชื่อเพลงที่คุณคิดว่าเพิร์ธแซนต้าจะมีในคอนเสิร์ตนี้แน่นอน!</p>
+    </div>
+    
+    <div class="flex gap-2">
+      <input id="songInput" type="text" maxlength="40" placeholder="พิมพ์ชื่อเพลงที่นี่..." class="flex-1 px-3 py-2.5 text-sm border-1.5 border-neutral-200 rounded-xl font-th" />
+      <button id="songSubmit" class="px-4 py-2.5 bg-[var(--red)] hover:bg-red-600 text-white rounded-xl text-sm font-semibold font-th transition-all">
+        ส่งคำเดา 🗳️
+      </button>
+    </div>
+
+    <div class="border-t border-neutral-100 pt-3">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3 font-th">📊 อันดับเพลงที่เดวิลจิ๋วมั่วเยอะที่สุด</h3>
+      <div id="songLeaderboard" class="space-y-2 max-h-[450px] overflow-y-auto pr-1">
+        <p class="text-xs text-[var(--muted)] text-center py-6 font-th">ยังไม่มีข้อมูลโหวตเพลง</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card rounded-2xl p-5 fade-up space-y-4" style="animation-delay:.05s">
+    <div>
+      <h2 class="font-display text-base font-bold flex items-center gap-2 text-neutral-800">
+        🎭 2. ทายใครจะมาเป็น Guest? 
+      </h2>
+      <p class="text-xs font-th text-[var(--muted)]">คิดว่าจะมีพี่น้องนักแสดงหรือศิลปินคนไหนโผล่มาเซอร์ไพรส์บ้าง?</p>
+    </div>
+    
+    <div class="flex gap-2">
+      <input id="guestInput" type="text" maxlength="40" placeholder="พิมพ์ชื่อเกสต์ที่นี่..." class="flex-1 px-3 py-2.5 text-sm border-1.5 border-neutral-200 rounded-xl font-th" />
+      <button id="guestSubmit" class="px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-sm font-semibold font-th transition-all">
+        ส่งคำเดา 🗳️
+      </button>
+    </div>
+
+    <div class="border-t border-neutral-100 pt-3">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3 font-th">📊 อันดับเกสต์ที่เน้นเดา</h3>
+      <div id="guestLeaderboard" class="space-y-2 max-h-[450px] overflow-y-auto pr-1">
+        <p class="text-xs text-[var(--muted)] text-center py-6 font-th">ยังไม่มีข้อมูลโหวตเกสต์</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-50 px-4 py-2.5 rounded-full bg-neutral-900 text-sm text-white shadow-lg font-th"></div>
+
+<script>
+// จัดการดึงคีย์เจ้าของเบราว์เซอร์จากตัวแปรเดียวกับหน้าแรกเพื่อเช็คสิทธิ์ล็อกโหวตซ้ำ
+const OWNER_KEY = "perthSanta_ownerId";
+let ownerId = localStorage.getItem(OWNER_KEY) || "u_guest" + Math.random().toString(36).slice(2,8);
+
+// ดึงการตั้งค่า Firebase จากโครงสร้างเดิม
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyALIZV8OxS19mjFpZCF0kdfGbwZrO7BSdM",
+  authDomain: "perthsanta-devil-s-kiss.firebaseapp.com",
+  databaseURL: "https://perthsanta-devil-s-kiss-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "perthsanta-devil-s-kiss",
+  storageBucket: "perthsanta-devil-s-kiss.firebasestorage.app",
+  messagingSenderId: "243577894213",
+  appId: "1:243577894213:web:519dfaccfa050065c77a2c",
+  measurementId: "G-VJ9L5ENH8V"
+};
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.database();
+const PREDICTIONS_PATH = "perthSantaPredictions";
+
+// ฟังก์ชัน Toast แจ้งเตือนสั้นๆ
+let toastTimer;
+function showToast(msg) {
+  const toast = document.getElementById("toast");
+  toast.textContent = msg;
+  toast.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add("hidden"), 2500);
+}
+
+// 📌 ฟังก์ชันส่งข้อมูลเข้า Firebase หลังผ่านการกรองคำและตรวจสอบ Anti-Flood
+function submitPrediction(type, value) {
+  const inputVal = value.trim();
+  if(!inputVal) return showToast("กรุณากรอกข้อความก่อนส่งนะจ๊ะ!");
+
+  // ทำ Data Cleansing: ลบสเปซและแปลงพิมพ์เล็กเพื่อใช้จับคู่คำซ้ำแบบยุติธรรม
+  const cleanKey = inputVal.replace(/\s+/g, '').toLowerCase();
+
+  db.ref(`${PREDICTIONS_PATH}/${type}`).once("value", snap => {
+    const data = snap.val() || {};
+    
+    // ตรวจสอบกฎความปลอดภัย: ป้องกันคนเดิมโหวตดันชื่อเดิมซ้ำๆ รัวๆ
+    const alreadyVotedThis = Object.values(data).some(item => item.cleanKey === cleanKey && item.owner === ownerId);
+    if(alreadyVotedThis) {
+      return showToast(`คุณได้เคยทายสปอยล์ "${inputVal}" นี้ไปแล้วน้า เปลี่ยนทายสิ่งอื่นดูจ้า!`);
+    }
+
+    // บันทึกคำพยากรณ์ลง Firebase
+    db.ref(`${PREDICTIONS_PATH}/${type}`).push({
+      originalName: inputVal,
+      cleanKey: cleanKey,
+      owner: ownerId,
+      ts: Date.now()
+    }).then(() => {
+      showToast("บันทึกพลังเดาเรียบร้อยแล้ว! ✨");
+    });
+  });
+}
+
+// ผูกอีเวนต์ปุ่มส่ง
+document.getElementById("songSubmit").addEventListener("click", () => {
+  const inp = document.getElementById("songInput");
+  submitPrediction("playlist", inp.value);
+  inp.value = "";
+});
+document.getElementById("guestSubmit").addEventListener("click", () => {
+  const inp = document.getElementById("guestInput");
+  submitPrediction("guests", inp.value);
+  inp.value = "";
+});
+
+// 📌 ฟังก์ชันดึงคำพยากรณ์สดจาก Firebase และประมวลผลคำนวณสถิติแบบ Realtime
+function initRealtimeLeaderboard(type, elementId, colorClass) {
+  db.ref(`${PREDICTIONS_PATH}/${type}`).on("value", snap => {
+    const rawData = snap.val() || {};
+    const listContainer = document.getElementById(elementId);
+    
+    if(Object.keys(rawData).length === 0) {
+      listContainer.innerHTML = `<p class="text-xs text-neutral-400 text-center py-8 font-th">ยังไม่มีแฟนๆ มาเดาในหัวข้อนี้เลย</p>`;
+      return;
+    }
+
+    // กระบวนการจัดหมวดหมู่กลุ่มคำที่คล้ายกันเพื่อรวมคะแนนยอดโหวต
+    const grouped = {};
+    Object.values(rawData).forEach(item => {
+      if(!grouped[item.cleanKey]) {
+        grouped[item.cleanKey] = {
+          displayTitle: item.originalName, // เก็บชื่อที่แสดงผลรอบแรกสุดไว้ใช้งาน
+          votes: 0
+        };
+      }
+      grouped[item.cleanKey].votes += 1;
+    });
+
+    // แปลงอ็อบเจกต์เป็นอาเรย์แล้วจัดการจัดอันดับคะแนนมากสุดลงไปน้อยสุด (.sort)
+    const sortedList = Object.values(grouped).sort((a, b) => b.votes - a.votes);
+    
+    // แสดงผล UI เป็นชาร์ตสถิติสวยงาม
+    listContainer.innerHTML = "";
+    const maxVotes = sortedList[0]?.votes || 1; // หาตัวหารไว้ทำสเกลความกว้างเปรียบเทียบร้อยละ
+
+    sortedList.forEach((item, index) => {
+      const pctWidth = (item.votes / maxVotes) * 100;
+      const rankBadge = index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : `${index + 1}`;
+
+      const row = document.createElement("div");
+      row.className = "p-3 bg-neutral-50 rounded-xl border border-neutral-100 font-th space-y-1.5";
+      row.innerHTML = `
+        <div class="flex justify-between items-center text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-5 text-center font-bold text-neutral-400">${rankBadge}</span>
+            <span class="font-semibold text-neutral-800 truncate">${escapeHtml(item.displayTitle)}</span>
+          </div>
+          <div class="font-bold text-neutral-900 shrink-0 bg-white px-2 py-0.5 rounded-md border border-neutral-200">${item.votes} โหวต</div>
+        </div>
+        <div class="w-full bg-neutral-200/60 h-1.5 rounded-full overflow-hidden">
+          <div class="h-full rounded-full ${colorClass} transition-all duration-500" style="width: ${pctWidth}%"></div>
+        </div>
+      `;
+      listContainer.appendChild(row);
+    });
+  });
+}
+
+function escapeHtml(str) {
+  return String(str).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
+}
+
+// สั่งทำงานซิงก์ข้อมูลทันทีที่เปิดหน้าเพจ
+initRealtimeLeaderboard("playlist", "songLeaderboard", "bg-[var(--red)]");
+initRealtimeLeaderboard("guests", "guestLeaderboard", "bg-neutral-900");
+</script>
+
+</body>
+</html>

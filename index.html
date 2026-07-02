@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>PERTH SANTA 🤍🖤❤️ Live Seat & Wish Map</title>
+<meta name="description" content="ร่วมสนุกปักหมุดที่นั่งและฝากความรู้สึกดีๆ ถึงเพิร์ธ-แซนต้า ในคอนเสิร์ต DEVIL'S KISS LIVE MAP 🤍🖤❤️"><meta property="og:description" content="ร่วมสนุกปักหมุดที่นั่งและฝากความรู้สึกดีๆ ถึงเพิร์ธ-แซนต้า ในคอนเสิร์ต DEVIL'S KISS LIVE MAP 🤍🖤❤️">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<style>
+  :root{
+    --bg:        #322C2B;
+    --paper:     #ffffff;
+    --line:      #ececec;
+    --ink:       #171414;
+    --muted:     #8b8080;
+    --red:       #e11d2e;
+    --red-2:     #b3121f;
+    --red-soft:  #fff1f2;
+    --pink:      #ffe3e6;
+    --pink-light:#fff5f6;
+  }
+  *{ -webkit-tap-highlight-color: transparent; }
+  html,body{ background:var(--bg); }
+  body{
+    font-family:'Poppins',sans-serif;
+    color:var(--ink);
+    min-height:100vh;
+  }
+  .font-th{ font-family:'Prompt',sans-serif; }
+  .font-display{ font-family:'Prompt',sans-serif; letter-spacing:.01em; }
+  .card{
+    background: var(--paper);
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 30px -18px rgba(0,0,0,.08);
+  }
+  .divider{ height:1px; background: linear-gradient(90deg, transparent, var(--line), transparent); }
+  input[type="text"]::placeholder, textarea::placeholder{ color:#c7bfbf; }
+  input[type="text"], textarea, select{
+    background:#fff; border:1.5px solid var(--line); border-radius:12px;
+  }
+  input[type="text"]:focus, textarea:focus, select:focus{ outline:none; border-color:var(--red); box-shadow:0 0 0 3px var(--red-soft); }
+  
+  .chip-btn{ transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease, background .12s ease; }
+  .chip-btn:active{ transform: scale(.94); }
+  .chip-btn.selected{
+    border-color: var(--red) !important;
+    background: var(--red-soft) !important;
+    box-shadow: 0 0 0 3px rgba(225,29,46,.12);
+  }
+  .side-btn.selected-perth{ background: var(--ink); color:#fff; border-color:var(--ink); }
+  .side-btn.selected-santa{ background: var(--red); color:#fff; border-color:var(--red); }
+
+  /* แก้ไข: ล็อกสเกลรูปพื้นหลังแบบ 100% ป้องกันตำแหน่งเล็งเพี้ยน */
+  #mapWrap{
+    position:relative;
+    overflow:hidden;
+    border-radius: 18px;
+    cursor: crosshair;
+    touch-action: none;
+    background-color: #fff;
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    border: 1.5px solid var(--line);
+  }
+  #mapWrap.placing{
+    box-shadow: 0 0 0 3px rgba(225,29,46,.35);
+  }
+  #mapWrap.placing .pin{
+    pointer-events: none;
+}
+  @keyframes popIn{
+    0%{ transform: scale(.5); opacity:0; }
+    100%{ transform: scale(1); opacity:1; }
+  }
+  @keyframes bob{
+    0%,100%{ transform: translate(-50%,-100%) translateY(0); }
+    50%{ transform: translate(-50%,-100%) translateY(-3px); }
+  }
+
+  /* PIN IMPLEMENTATION WITH PERMANENT NAME & CLOUD BUBBLE */
+  /* แก้ไข: เดิม .pin (popIn) และ .pin .bob ต่างก็ translate(-50%,-100%) ซ้อนกัน ทำให้หมุดสุดท้ายเยื้องจากจุดที่เลือกไว้ตอนพรีวิว ตอนนี้เหลือ offset เดียวที่ .bob ให้ตรงกับหมุดพรีวิว */
+  .pin{ position:absolute; left:0; top:0; animation: popIn .25s ease-out both; z-index:5; user-select:none; -webkit-user-select:none; }
+  .pin .bob{ animation: bob 3s ease-in-out infinite; display: flex; flex-direction: column; align-items: center; }
+  
+  .pin .permanent-name {
+   background: rgba(255, 255, 255, 1);
+color: #e11d2e;    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    white-space: nowrap;
+    max-width: 90px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 2px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+.pin .emoji-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  padding: 0;
+}
+
+  .pin .cloud-bubble {
+    position: absolute;
+    bottom: 125%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 170px;
+    background: #ffffff;
+    border: 2px solid var(--pink);
+    border-radius: 16px;
+    padding: 8px 10px;
+    box-shadow: 0 8px 24px rgba(225,29,46,0.08);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 50;
+    text-align: center;
+  }
+  .pin .cloud-bubble::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 6px;
+    border-style: solid;
+    border-color: #ffffff transparent transparent transparent;
+  }
+  .pin .cloud-bubble::before {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 8px;
+    border-style: solid;
+    border-color: var(--pink) transparent transparent transparent;
+    z-index: -1;
+  }
+  .pin:hover .cloud-bubble, .pin.show-tag .cloud-bubble {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(-2px);
+  }
+
+  .placement-marker{ position:absolute; left:0; top:0; z-index:6; pointer-events: none; }
+  ::-webkit-scrollbar{ width:7px; height:7px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  ::-webkit-scrollbar-thumb{ background:#e8e2e2; border-radius:8px; }
+  .fade-up{ animation: fadeUp .45s ease both; }
+  @keyframes fadeUp{ from{ opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+  .live-dot{ width:7px; height:7px; border-radius:999px; background:var(--red); box-shadow:0 0 6px rgba(225,29,46,.6); animation: pulseDot 1.6s ease-in-out infinite; }
+  @keyframes pulseDot{ 0%,100%{ opacity:1; transform:scale(1);} 50%{ opacity:.35; transform:scale(.7);} }
+  .wish-note{ background:#fff; border:1.5px solid var(--line); border-left:4px solid var(--red); border-radius:10px; }
+
+  /* แก้ไข: จัดลำดับการ์ดใหม่บนมือถือ (ระบุข้อมูล > แผนที่ > Wish Wall > จำนวนโพ > รายชื่อล่าสุด)
+     ส่วนเดสก์ท็อปคงเลย์เอาต์เดิม (จำนวนโพเต็มความกว้างด้านบน แล้วแบ่ง 2 คอลัมน์) ด้วยการวางตำแหน่งกริดตรงๆ */
+  #mainGrid{ grid-auto-flow: row; }
+  #formCard{ order:1; }
+  #mapCard{ order:2; }
+  #wishWallCard{ order:3; }
+  #dashboardCard{ order:4; }
+  #recentListCard{ order:5; }
+
+  @media (min-width: 1024px){
+    #dashboardCard{ grid-column: 1 / -1; grid-row: 1; }
+    #mapCard{ grid-column: 1; grid-row: 2; }
+    #wishWallCard{ grid-column: 1; grid-row: 3; }
+    #formCard{ grid-column: 2; grid-row: 2; }
+    #recentListCard{ grid-column: 2; grid-row: 3; }
+  }
+</style>
+</head>
+<body class="relative bg-[#803D3B]">
+
+<header class="relative z-10 border-b border-[var(--line)] bg-white/70 backdrop-blur">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+    <div class="fade-up">
+      <p class="font-display text-[10px] sm:text-xs tracking-[.3em] text-[var(--red)] font-bold">PERTH SANTA 🤍🖤❤️</p>
+      <h1 class="font-display text-xl sm:text-2xl font-800 tracking-tight text-neutral-900">DEVIL'S KISS <span class="text-[var(--red)]">LIVE MAP</span></h1>
+      <p class="font-th text-[var(--muted)] text-xs sm:text-sm -mt-0.5">18–19 กรกฎาคม 2026 · Paragon Hall (By @rmmonimon_)</p>
+    </div>
+    <div class="flex flex-col items-end gap-1.5 fade-up">
+      <div class="flex items-center gap-2">
+        <button id="copyLinkBtn" class="flex items-center gap-1.5 text-[10px] sm:text-xs px-3 py-1.5 rounded-full border border-[var(--line)] hover:border-[var(--red)] hover:text-[var(--red)] bg-white transition-colors font-th">
+          🔗 คัดลอกลิงก์แชร์
+        </button>
+        <div id="connBadge" class="flex items-center gap-1.5 text-[10px] sm:text-xs px-3 py-1.5 rounded-full border border-[var(--line)] bg-white">
+          <span class="live-dot"></span>
+          <span id="connLabel" class="text-[var(--muted)] font-th">กำลังเชื่อมต่อ…</span>
+        </div>
+      </div>
+      <div class="text-right">
+        <span class="font-display text-xl sm:text-2xl font-bold text-[var(--red)]" id="pinCount">0</span>
+        <span class="text-[10px] sm:text-xs text-[var(--muted)] font-th"> หมุดทั้งหมด</span>
+      </div>
+    </div>
+  </div>
+  <div class="divider"></div>
+</header>
+
+<main id="mainGrid" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-start">
+
+  <div id="dashboardCard" class="card rounded-2xl p-4 sm:p-5 fade-up">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 px-0.5">
+      <div>
+        <h2 class="font-display text-sm font-bold text-neutral-800">จำนวนโพ?</h2>
+        <p class="text-xs font-th text-[var(--muted)]">นับยอดรวมอัตราส่วน of คนปักหมุดตามสถิติของโพต่างๆ</p>
+      </div>
+      <div class="flex items-center gap-3 text-xs font-th bg-neutral-50 px-3 py-1.5 rounded-xl border border-neutral-100 self-start sm:self-auto">
+        <span>🖤 เพิร์ธ: <b id="sidePerthCount" class="text-[var(--ink)]">0</b></span>
+        <span>🤍 แซนต้า: <b id="sideSantaCount" class="text-[var(--red)]">0</b></span>
+      </div>
+    </div>
+    
+    <div id="dashBarsContainer" class="space-y-3"></div>
+  </div>
+
+  <div id="mapCard" class="card rounded-2xl p-3 sm:p-4 fade-up" style="animation-delay:.05s">
+    <div class="flex items-center justify-between mb-3 px-1">
+      <h2 class="font-display text-sm sm:text-base font-bold text-neutral-800">🎪 PARAGON HALL — SEAT ZONE MAP</h2>
+      <span id="placingHint" class="hidden text-[11px] sm:text-xs text-[var(--red)] font-semibold font-th animate-pulse">แตะบนผังเพื่อปักหมุด ✨</span>
+    </div>
+    <div id="mapWrap" class="w-full max-w-lg mx-auto p-3 sm:p-4" style="aspect-ratio: 741 / 988; background-image: url('seatmap.jpg');">
+      <div id="pinLayer" class="absolute inset-0"></div>
+    </div>
+    
+    <p class="text-[11px] text-[var(--muted)] mt-3 px-1 leading-relaxed font-th">💡 วิธีใช้งาน: เลือกรายละเอียดสัญลักษณ์และโพทางด้านขวา จากนั้นกดปุ่ม "เลือกตำแหน่งบนผัง" แล้วแตะบนแผนที่ตรงที่นั่งของคุณเพื่อปักหมุด โดยชื่อจะแสดงค้างไว้ตลอดเวลา และสามารถเอาเมาส์ชี้เพื่ออ่าน Mini Wish Cloud ได้ทันที</p>
+  </div>
+
+  <div id="wishWallCard" class="card rounded-2xl p-5 fade-up" style="animation-delay:.08s">
+    <h2 class="font-display text-base font-bold mb-1">💌 ฝากข้อความถึงเพิร์ธแซนต้าโดเมียร์ (Wish Wall)</h2>
+    <p class="text-xs text-[var(--muted)] mb-4 font-th">เขียนคำอวยพรหรือความรู้สึกสั้นๆ ให้ครอบครัวเรากัน</p>
+  
+    <input id="wishName" type="text" maxlength="20" placeholder="ชื่อ aka / แอค X (ไม่บังคับ)" class="w-full mb-2 px-3 py-2.5 text-sm outline-none font-th" />
+    <textarea id="wishMsg" maxlength="140" rows="3" placeholder="พิมพ์ข้อความของคุณ… (ไม่เกิน 140 ตัวอักษร)" class="w-full mb-3 px-3 py-2.5 text-sm outline-none resize-none font-th"></textarea>
+    <button id="wishSubmit" disabled class="w-full py-2.5 rounded-lg font-th font-semibold text-sm bg-[var(--line)] text-[var(--muted)] cursor-not-allowed transition-all">
+      ส่งความรักเลย
+    </button>
+<div class="mt-4 flex flex-col gap-3">
+
+  <!-- ปุ่มเปิดจดหมาย -->
+  <button
+    type="button"
+    onclick="openGallery()"
+    class="w-full rounded-xl bg-[var(--red)] hover:bg-[var(--red-2)] text-white py-3 px-4 transition-all shadow-md hover:shadow-lg">
+    <div class="font-th font-bold text-sm">
+      📖 เปิดดูหน้ารวมจดหมาย
+    </div>
+    <div class="font-th text-xs opacity-90 mt-0.5">
+      อ่านข้อความจากแฟนคลับทุกคน ❤️
+    </div>
+  </button>
+
+  <!-- ปุ่มเดา Playlist -->
+  <a
+    href="predictor.html"
+    class="block w-full rounded-xl border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 text-center py-3 px-4 transition-all shadow-sm hover:shadow-md">
+
+    <div class="font-th font-bold text-amber-700 text-sm">
+      🔮 ไปหน้าเดา Playlist & Guest คอนเสิร์ต
+    </div>
+
+    <div class="font-th text-xs text-amber-600 mt-0.5">
+      มาร่วมทายก่อนคอนเสิร์ตเริ่ม ✨
+    </div>
+
+  </a>
+
+</div>
+
+    <div class="divider my-4"></div>
+    <div id="wishList" class="flex flex-col gap-2.5 max-h-80 overflow-y-auto pr-1"></div>
+    <p id="wishEmpty" class="text-xs text-[var(--muted)] text-center py-6 font-th">ยังไม่มีข้อความ — เป็นคนแรกสิ 🤍</p>
+  </div>
+
+  <div id="formCard" class="card rounded-2xl p-5 fade-up" style="animation-delay:.1s">
+    <h2 class="font-display text-base font-bold mb-1">📍 ระบุข้อมูลการปักหมุด</h2>
+    <p class="text-xs text-[var(--muted)] mb-4 font-th">กรอกข้อมูลให้ครบถ้วนเพื่อแสดงสัญลักษณ์ของคุณบนแผนที่</p>
+    
+    <label class="text-[11px] font-bold tracking-wider text-neutral-500 uppercase font-th">ชื่อ aka / แอค X <span class="text-red-500">*</span></label>
+    <input id="nameInput" type="text" maxlength="24" placeholder="เช่น fah_perthsanta" class="w-full mt-1.5 mb-4 px-3 py-2.5 text-sm outline-none font-th" />
+    
+    <label class="text-[11px] font-bold tracking-wider text-neutral-500 uppercase font-th">เพิร์ธแซนต้า <span class="text-red-500">*</span></label>
+    <div class="grid grid-cols-2 gap-2 mt-1.5 mb-4">
+      <button data-side="perth" class="pinSideBtn side-btn py-2.5 rounded-lg border border-[var(--line)] text-xs font-th font-semibold transition-colors">🖤 เพิร์ธ</button>
+      <button data-side="santa" class="pinSideBtn side-btn py-2.5 rounded-lg border border-[var(--line)] text-xs font-th font-semibold transition-colors">🤍 แซนต้า</button>
+    </div>
+    
+    <label class="text-[11px] font-bold tracking-wider text-neutral-500 uppercase font-th">เลือกโพของคุณ (ไม่บังคับ)</label>
+    <select id="positionSelect" class="w-full mt-1.5 mb-4 px-3 py-2.5 text-sm font-th outline-none border border-[var(--line)] rounded-xl bg-white">
+      <option value="">ไม่ระบุโพ</option>
+    </select>
+    
+    <label class="text-[11px] font-bold tracking-wider text-neutral-500 uppercase font-th">ข้อความบนหมุด (Mini Wish)</label>
+    <input id="miniWishInput" type="text" maxlength="20" placeholder="เช่น รักเพิ้ดต้าโดเมียร์ (ไม่เกิน 20 ตัว)" class="w-full mt-1.5 mb-4 px-3 py-2.5 text-sm outline-none font-th" />
+
+    <label class="text-[11px] font-bold tracking-wider text-neutral-500 uppercase font-th">สัญลักษณ์แสดงแทนหมุด <span class="text-red-500">*</span></label>
+    <div id="emojiGrid" class="flex flex-wrap gap-2 mt-1.5 mb-2"></div>
+    <div class="flex items-center gap-2 mb-4">
+      <input id="customEmoji" type="text" maxlength="2" placeholder="หรือพิมพ์ตัวย่อ/อิโมจิเอง" class="flex-1 px-3 py-2 text-sm outline-none font-th" />
+      <div id="emojiPreview" class="w-10 h-10 rounded-lg border border-[var(--line)] flex items-center justify-center text-lg bg-[var(--red-soft)]">🤍</div>
+    </div>
+    
+    <button id="placeBtn" disabled class="w-full py-3 rounded-lg font-display text-sm font-bold tracking-wide bg-[var(--line)] text-[var(--muted)] cursor-not-allowed transition-all">
+      กรอกข้อมูลให้ครบก่อน
+    </button>
+    
+    <div id="confirmBar" class="hidden mt-3 p-3 rounded-lg border border-[var(--red)] bg-[var(--red-soft)] text-center">
+      <p class="text-xs text-[var(--ink)] mb-2 font-th">ยืนยันการวางหมุดที่พิกัดตำแหน่งนี้ใช่ไหม?</p>
+      <div class="flex gap-2">
+        <button id="confirmYes" class="flex-1 py-2 rounded-md bg-[var(--red)] hover:bg-[var(--red-2)] text-white text-sm font-semibold font-th transition-colors">ยืนยันปักหมุด</button>
+        <button id="confirmNo" class="flex-1 py-2 rounded-md border border-[var(--line)] bg-white hover:border-[var(--muted)] text-sm font-th transition-colors">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="recentListCard" class="card rounded-2xl p-5 fade-up" style="animation-delay:.15s">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-display text-sm font-bold text-neutral-800">รายชื่อการปักหมุดล่าสุด</h2>
+      <span class="live-dot"></span>
+    </div>
+    <div id="pinList" class="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1"></div>
+    <p id="emptyList" class="text-xs text-[var(--muted)] text-center py-6 font-th">ยังไม่มีใครปักหมุด — เป็นคนแรกสิ 🤍</p>
+  </div>
+</main>
+
+
+<footer class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-8 text-center">
+  <div class="divider mb-5"></div>
+  <p class="text-[11px] text-[var(--muted)] font-th">แผนผังใช้เพื่อการเข้าร่วมสนุกของแฟนคลับเท่านั้น ไม่ใช่ระบบจองบัตรจริง · #PerthSantaConcert</p>
+</footer>
+
+<div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-50 px-4 py-2.5 rounded-full bg-[var(--ink)] text-sm text-white shadow-lg font-th"></div>
+
+<div id="galleryModal" class="hidden fixed inset-0 z-50 overflow-y-auto p-4 sm:p-8" style="background:rgba(255,255,255,.95)" onclick="closeGallery()">
+  <div class="max-w-6xl mx-auto bg-white rounded-3xl p-6 sm:p-8 border border-[var(--line)] shadow-2xl min-h-[85vh]" onclick="event.stopPropagation()">
+    <div class="flex justify-between items-center border-b pb-5 mb-6">
+      <div>
+        <p class="font-display text-[10px] tracking-[.3em] text-[var(--red)]">PERTH SANTA WISH WALL</p>
+        <h2 class="font-display text-2xl">💌 จดหมายทั้งหมด</h2>
+      </div>
+      <button onclick="closeGallery()" class="px-4 py-2 bg-black text-white rounded-xl">✕ ปิด</button>
+    </div>
+    <div id="fullGalleryList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    <p id="galleryEmptyText" class="hidden text-center py-12 text-[var(--muted)]">ยังไม่มีจดหมาย</p>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PERTH SANTA — DEVIL'S KISS  |  Live Seat-Map & Dashboard Refactored
+   ========================================================================= */
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyALIZV8OxS19mjFpZCF0kdfGbwZrO7BSdM",
+  authDomain: "perthsanta-devil-s-kiss.firebaseapp.com",
+  databaseURL: "https://perthsanta-devil-s-kiss-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "perthsanta-devil-s-kiss",
+  storageBucket: "perthsanta-devil-s-kiss.firebasestorage.app",
+  messagingSenderId: "243577894213",
+  appId: "1:243577894213:web:519dfaccfa050065c77a2c",
+  measurementId: "G-VJ9L5ENH8V"
+};
+
+const PINS_PATH   = "perthSantaPins";
+const WISHES_PATH = "perthSantaWishes";
+
+const PRESET_EMOJIS = [
+  "🤍", "🖤", "❤️", "🐯", "🐶", 
+  "🐱", "🦁", "😼", "😺", "😸", "😹", "😻", "😽", "🙀", "😿", "😾", "🐾", 
+  "👶", "👧", "👦", "🧚‍♀️", "🧚‍♂️", "🧚", "🍼", "🫳", 
+  "💋", "🌹", "✨", "👑", "🎤", "😭", "💫", "🎀", "⭐", "🔥"
+];
+const POSITIONS = [
+  { id:"mom",      label:"หม่าม๊า",     emoji:"🤱", color:"#ff8fa3" },
+  { id:"gf",       label:"แฟนสาว",     emoji:"💍", color:"#e11d2e" },
+  { id:"sis_big",  label:"พี่สาว",      emoji:"👩‍❤️‍👩", color:"#a78bfa" },
+  { id:"bro_big",  label:"พี่ชาย",      emoji:"👦", color:"#60a5fa" },
+  { id:"bro_small",label:"น้องชาย",     emoji:"👶", color:"#34d399" },
+  { id:"son",      label:"ลูกชาย",      emoji:"🧑‍🍼", color:"#fbbf24" },
+  { id:"daughter", label:"ลูกสาว",      emoji:"👧", color:"#f472b6" },
+  { id:"bf",       label:"แฟนหนุ่ม",     emoji:"👩‍❤️‍👨", color:"#f87171" },
+  { id:"sis_small",label:"น้องสาว",       emoji:"👩", color:"#c084fc" },
+  { id:"grandma",  label:"โพอาม่า",       emoji:"👵", color:"#fb923c" },
+  { id:"uncle",    label:"ลุง",          emoji:"👨", color:"#9ca3af" },
+  { id:"aunt",     label:"ป้า",          emoji:"👩", color:"#f472b6" },
+  { id:"nana",     label:"น้า",          emoji:"🧑", color:"#2e1065" },
+  { id:"ar",       label:"อา",          emoji:"👱", color:"#0d9488" }
+];
+const POSITION_MAP = Object.fromEntries(POSITIONS.map(p => [p.id, p]));
+
+const OWNER_KEY = "perthSanta_ownerId";
+let ownerId = localStorage.getItem(OWNER_KEY);
+if(!ownerId){
+  ownerId = "u_" + Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+  localStorage.setItem(OWNER_KEY, ownerId);
+}
+
+let pinsData = {};
+let wishesData = {};
+let selectedEmoji = null;
+let selectedSide = null;
+let selectedWishSide = "all"; // แก้ไข: ครอบ string "all" แก้ไข Syntax Error
+let placingMode = false;
+let pendingPin = null;
+
+const $ = sel => document.querySelector(sel);
+const nameInput     = $("#nameInput");
+const positionSelect = $("#positionSelect");
+const miniWishInput = $("#miniWishInput");
+const emojiGrid     = $("#emojiGrid");
+const customEmoji   = $("#customEmoji");
+const emojiPreview = $("#emojiPreview");
+const placeBtn      = $("#placeBtn");
+const placingHint   = $("#placingHint");
+const mapWrap       = $("#mapWrap");
+const pinLayer      = $("#pinLayer");
+const confirmBar    = $("#confirmBar");
+const confirmYes    = $("#confirmYes");
+const confirmNo     = $("#confirmNo");
+const pinCountEl    = $("#pinCount");
+const pinListEl     = $("#pinList");
+const emptyListEl   = $("#emptyList");
+const toastEl       = $("#toast");
+const connLabel     = $("#connLabel");
+const dashBarsContainer = $("#dashBarsContainer");
+const sidePerthCountEl = $("#sidePerthCount");
+const sideSantaCountEl = $("#sideSantaCount");
+const wishName      = $("#wishName");
+const wishMsg       = $("#wishMsg");
+const wishSubmit    = $("#wishSubmit");
+const wishList      = $("#wishList");
+const wishEmpty     = $("#wishEmpty");
+const copyLinkBtn   = $("#copyLinkBtn");
+let placementGhost  = null;
+let galleryVisibleCount = 40;
+const GALLERY_PAGE_SIZE = 40;
+
+let toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.remove("hidden");
+  toastEl.style.opacity = "1";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.style.transition = "opacity .4s ease";
+    toastEl.style.opacity = "0";
+    setTimeout(()=> toastEl.classList.add("hidden"), 400);
+  }, 2200);
+}
+
+function buildPositionOptions(){
+  positionSelect.innerHTML = '<option value=""> ไม่ระบุโพ </option>';
+  POSITIONS.forEach(p => {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = `${p.emoji} ${p.label}`;
+    positionSelect.appendChild(opt);
+  });
+}
+
+function buildEmojiGrid(){
+  emojiGrid.innerHTML = "";
+  PRESET_EMOJIS.forEach(e => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip-btn w-9 h-9 rounded-lg border border-[var(--line)] bg-white flex items-center justify-center text-base";
+    btn.textContent = e;
+    btn.addEventListener("click", () => {
+      selectedEmoji = e;
+      customEmoji.value = "";
+      [...emojiGrid.children].forEach(c => c.classList.remove("selected"));
+      btn.classList.add("selected");
+      emojiPreview.textContent = e;
+      validateForm();
+    });
+    emojiGrid.appendChild(btn);
+  });
+}
+
+document.querySelectorAll(".pinSideBtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedSide = btn.dataset.side;
+    document.querySelectorAll(".pinSideBtn").forEach(b => b.classList.remove("selected-perth","selected-santa"));
+    btn.classList.add(selectedSide === "perth" ? "selected-perth" : "selected-santa");
+    validateForm();
+  });
+});
+
+function validateForm(){
+  const ok = nameInput.value.trim().length > 0 && selectedEmoji && selectedSide;
+  if(placingMode){
+    placeBtn.disabled = false;
+    placeBtn.textContent = "ยกเลิกการปักหมุด";
+    placeBtn.className = "w-full py-3 rounded-lg font-display text-sm font-bold tracking-wide bg-white border border-[var(--red)] text-[var(--red)] transition-all";
+  } else if(ok){
+    placeBtn.disabled = false;
+    placeBtn.textContent = "📍 เลือกตำแหน่งบนผังคอนเสิร์ต";
+    placeBtn.className = "w-full py-3 rounded-lg font-display text-sm font-bold tracking-wide bg-[var(--red)] hover:bg-[var(--red-2)] text-white shadow-md transition-all";
+  } else {
+    placeBtn.disabled = true;
+    placeBtn.textContent = "กรอกข้อมูลให้ครบก่อน";
+    placeBtn.className = "w-full py-3 rounded-lg font-display text-sm font-bold tracking-wide bg-[var(--line)] text-[var(--muted)] cursor-not-allowed transition-all";
+  }
+}
+
+nameInput.addEventListener("input", validateForm);
+positionSelect.addEventListener("change", validateForm);
+
+customEmoji.addEventListener("input", () => {
+  const v = customEmoji.value.trim();
+  if(v){
+    selectedEmoji = v.slice(0,2);
+    [...emojiGrid.children].forEach(c => c.classList.remove("selected"));
+    emojiPreview.textContent = selectedEmoji;
+  } else if(![...emojiGrid.children].some(c => c.classList.contains("selected"))){
+    selectedEmoji = null;
+    emojiPreview.textContent = "🤍";
+  }
+  validateForm();
+});
+
+function validateWishForm(){
+  const ok = wishMsg.value.trim().length > 0;
+  wishSubmit.disabled = !ok;
+  if(ok){
+    wishSubmit.textContent = "ฝากข้อความ 💌";
+    wishSubmit.className = "w-full py-2.5 rounded-lg font-th font-semibold text-sm bg-[var(--red)] hover:bg-[var(--red-2)] text-white transition-all";
+  } else {
+    wishSubmit.textContent = "พิมพ์ข้อความก่อนส่ง";
+    wishSubmit.className = "w-full py-2.5 rounded-lg font-th font-semibold text-sm bg-[var(--line)] text-[var(--muted)] cursor-not-allowed transition-all";
+  }
+}
+wishMsg.addEventListener("input", validateWishForm);
+
+/* ---------- 8. PLACING ENGINE MANAGEMENT ---------------------------------- */
+placeBtn.addEventListener("click", () => {
+  if(placeBtn.disabled) return;
+  placingMode = !placingMode;
+  mapWrap.classList.toggle("placing", placingMode);
+  placingHint.classList.toggle("hidden", !placingMode);
+  if(!placingMode){ cancelPlacement(); }
+  validateForm();
+});
+
+function cancelPlacement(){
+  pendingPin = null;
+  confirmBar.classList.add("hidden");
+  if(placementGhost){ placementGhost.remove(); placementGhost = null; }
+}
+
+mapWrap.addEventListener("mousemove", handlePointerMove);
+mapWrap.addEventListener("touchstart", (e) => {
+  if (e.touches.length > 0) handlePointerMove(e.touches[0]);
+}, { passive: true });
+mapWrap.addEventListener("touchmove", (e) => {
+  if (e.touches.length > 0) handlePointerMove(e.touches[0]);
+}, { passive: true });
+
+// แก้ไข: คำนวณตำแหน่ง % จากพิกัดจริงบนผัง ใช้ร่วมกันทั้ง preview และตอนวางหมุดจริง เพื่อไม่ให้เพี้ยน
+function getRelativeXY(clientX, clientY){
+  const rect = mapWrap.getBoundingClientRect();
+  let x = ((clientX - rect.left) / rect.width) * 100;
+  let y = ((clientY - rect.top) / rect.height) * 100;
+  x = Math.min(98, Math.max(2, x));
+  y = Math.min(98, Math.max(2, y));
+  return { x, y };
+}
+
+function handlePointerMove(e) {
+  if(!placingMode || !confirmBar.classList.contains("hidden")) return; 
+  const { x, y } = getRelativeXY(e.clientX, e.clientY);
+  updateGhostPosition(x, y);
+}
+
+function updateGhostPosition(x, y) {
+  if(!placementGhost) {
+    placementGhost = document.createElement("div");
+    placementGhost.className = "placement-marker";
+    pinLayer.appendChild(placementGhost);
+  }
+  placementGhost.style.left = x + "%";
+  placementGhost.style.top = y + "%";
+  placementGhost.innerHTML = `
+    <div style="transform: translate(-50%, -100%);" class="flex flex-col items-center opacity-90 pointer-events-none">
+      <span class="text-[10px] bg-neutral-900 text-white px-1.5 py-0.5 rounded mb-0.5 font-th">${escapeHtml(nameInput.value)}</span>
+      <span class="text-2xl">${selectedEmoji || "🤍"}</span>
+    </div>`;
+}
+
+function commitGhostPlacement(clientX, clientY){
+  const { x, y } = getRelativeXY(clientX, clientY);
+  pendingPin = { x, y };
+  updateGhostPosition(x, y);
+  confirmBar.classList.remove("hidden");
+}
+
+mapWrap.addEventListener("click", (e) => {
+  if(!placingMode) return;
+  if(e.target.closest(".pin")) return;
+  // แก้ไข: ถ้าเป็นการแตะบนมือถือ ให้ touchend เป็นคนจัดการแทน เพื่อใช้พิกัดนิ้วที่แม่นยำกว่า
+  if(e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents) return;
+
+  commitGhostPlacement(e.clientX, e.clientY);
+});
+
+mapWrap.addEventListener("touchend", (e) => {
+  if(!placingMode) return;
+  if(e.target.closest(".pin")) return;
+  if(!confirmBar.classList.contains("hidden")) return; // มีหมุดค้างรอยืนยันอยู่แล้ว ไม่ต้องวางซ้ำ
+  const touch = e.changedTouches[0];
+  if(!touch) return;
+  e.preventDefault(); // กันไม่ให้ synthetic click ยิงซ้ำด้วยพิกัดที่อาจคลาดเคลื่อน
+  commitGhostPlacement(touch.clientX, touch.clientY);
+});
+
+confirmNo.addEventListener("click", cancelPlacement);
+confirmYes.addEventListener("click", () => {
+  if(!pendingPin) return;
+  const pin = {
+    name: nameInput.value.trim().slice(0,24),
+    emoji: selectedEmoji,
+    position: positionSelect.value || "fan",
+    miniWish: miniWishInput.value.trim().slice(0,20) || "",
+    side: selectedSide,
+    x: pendingPin.x,
+    y: pendingPin.y,
+    ts: Date.now(),
+    owner: ownerId
+  };
+  PinStore.add(pin);
+  toast("ปักหมุดสำเร็จ 🤍 ยินดีต้อนรับสู่ Devil's Kiss");
+  cancelPlacement();
+  placingMode = false;
+  mapWrap.classList.remove("placing");
+  placingHint.classList.add("hidden");
+  validateForm();
+});
+
+/* ---------- 9. RENDER DASHBOARD, PROGRESS BARS, PINS & LIST -------------- */
+function renderPins(){
+  const items = Object.values(pinsData);
+  pinCountEl.textContent = items.length;
+  emptyListEl.classList.toggle("hidden", items.length > 0);
+  
+  let perthCount = 0, santaCount = 0;
+  const posCounts = {};
+  POSITIONS.forEach(p => posCounts[p.id] = 0);
+  posCounts["fan"] = 0;
+  
+  items.forEach(p => {
+    if(p.side === "perth") perthCount++;
+    if(p.side === "santa") santaCount++;
+    if(posCounts[p.position] !== undefined) posCounts[p.position]++;
+  });
+  
+  sidePerthCountEl.textContent = perthCount;
+  sideSantaCountEl.textContent = santaCount;
+  
+  dashBarsContainer.innerHTML = "";
+  const totalCount = items.length || 1;
+  
+  const structuralPositions = [...POSITIONS, {id: "fan", label: "", emoji: "⭐", color: "#171414"}];
+  structuralPositions.forEach(p => {
+    const count = posCounts[p.id] || 0;
+    const pct = ((count / totalCount) * 100).toFixed(0);
+    
+    if(count > 0 || p.id === "mom" || p.id === "gf") {
+      const barRow = document.createElement("div");
+      barRow.className = "text-xs font-th space-y-1";
+      barRow.innerHTML = `
+        <div class="flex justify-between text-[11px] font-medium text-neutral-700">
+          <div class="flex items-center gap-1">
+            <span>${p.emoji}</span>
+            <span class="font-semibold">${p.label}</span>
+          </div>
+          <div>${count} คน (${pct}%)</div>
+        </div>
+        <div class="w-full bg-neutral-100 h-2 rounded-full overflow-hidden">
+          <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${p.color}"></div>
+        </div>
+      `;
+      dashBarsContainer.appendChild(barRow);
+    }
+  });
+
+  pinLayer.innerHTML = "";
+  Object.entries(pinsData).forEach(([id, p]) => {
+    const pinEl = document.createElement("div");
+    pinEl.className = "pin";
+    pinEl.style.left = p.x + "%";
+    pinEl.style.top = p.y + "%";
+    
+    const pMeta = POSITION_MAP[p.position] || { emoji: "⭐", color: "#171414", label: "" };
+    const coloredRing = p.side === "perth" ? "border-neutral-900" : "border-red-500";
+    
+    pinEl.innerHTML = `
+      <div class="bob">
+        <div class="permanent-name font-th">${escapeHtml(p.name)}</div>
+        <div class="emoji-avatar flex items-center justify-center bg-white border-2 ${coloredRing}" style="box-shadow: 0 0 8px ${pMeta.color}">
+          ${p.emoji || "🤍"}
+        </div>
+        <div class="stem"></div>
+        
+        <div class="cloud-bubble font-th">
+          <p class="font-bold text-neutral-900 text-xs truncate"> ${escapeHtml(p.name)}</p>
+          <p class="text-[10px] my-0.5 inline-block px-2 py-0.5 rounded-full text-white" style="background:${pMeta.color}">
+            ${pMeta.emoji} ${pMeta.label}
+          </p>
+       
+          <p class="text-[9px] text-neutral-400 mt-1">${p.side === "perth" ? "🖤 เพิร์ธ" : "🤍 แซนต้า"}</p>
+   ${p.miniWish ? `<p class="text-xs text-neutral-600 mt-1 bg-neutral-50 p-1.5 rounded-lg border border-dashed border-pink-200">"${escapeHtml(p.miniWish)}"</p>` : ""}
+        </div>
+      </div>
+    `;
+
+    let pressTimer;
+    const startPress = () => {
+      if(p.owner === ownerId){
+        pressTimer = setTimeout(() => {
+          if(confirm("คุณต้องการลบหมุดนี้ของคุณใช่หรือไม่?")){
+            PinStore.remove(id);
+            toast("ลบหมุดของคุณเรียบร้อยแล้ว");
+          }
+        }, 800);
+      }
+    };
+    const cancelPress = () => clearTimeout(pressTimer);
+    
+    pinEl.addEventListener("mousedown", startPress);
+    pinEl.addEventListener("mouseup", cancelPress);
+    pinEl.addEventListener("touchstart", (e) => { pinEl.classList.toggle("show-tag"); startPress(); }, {passive:true});
+    pinEl.addEventListener("touchend", cancelPress);
+    
+    pinLayer.appendChild(pinEl);
+  });
+
+  pinListEl.innerHTML = "";
+  const sortedArr = Object.entries(pinsData).sort((a,b) => b[1].ts - a[1].ts);
+  sortedArr.slice(0, 30).forEach(([id, p]) => {
+    const row = document.createElement("div");
+    row.className = "flex items-center justify-between p-2 rounded-xl border border-neutral-100 bg-neutral-50/50 text-xs font-th";
+    const pMeta = POSITION_MAP[p.position] || { emoji: "⭐", label: "" };
+    row.innerHTML = `
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span>${p.emoji}</span>
+        <span class="font-semibold text-neutral-800 truncate">${escapeHtml(p.name)}</span>
+        <span class="text-[10px] text-neutral-400 shrink-0">${pMeta.emoji} ${pMeta.label}</span>
+      </div>
+      <div class="flex items-center gap-1 shrink-0 ml-2">
+        <span>${p.side === 'perth' ? '🖤' : '❤️'}</span>
+        ${p.owner === ownerId ? `<button class="text-red-500 hover:text-red-700 font-bold px-1" onclick="if(confirm('ลบหมุด?')){PinStore.remove('${id}');}">✕</button>` : ""}
+      </div>
+    `;
+    pinListEl.appendChild(row);
+  });
+}
+
+/* ---------- 10. REAL-TIME WISH WALL RENDERING ---------------------------- */
+wishName.addEventListener("input", validateWishForm);
+wishMsg.addEventListener("input", validateWishForm);
+
+wishSubmit.addEventListener("click", () => {
+  if(wishSubmit.disabled) return; // แก้ไข: นำ !selectedWishSide ออกเพื่อให้ส่งข้อความรวมได้สำเร็จ
+  const msg = {
+    name: wishName.value.trim().slice(0,20) || "เดวิลจิ๋วไม่เผยตัว",
+    msg: wishMsg.value.trim().slice(0,140),
+    side: "all", // ปรับเป็นค่ากลางทั้งหมด
+    ts: Date.now(),
+    owner: ownerId
+  };
+  WishStore.add(msg);
+  wishMsg.value = "";
+  validateWishForm();
+  toast("ส่งข้อความขึ้นกำแพงเรียบร้อย 💌✨");
+});
+
+function renderWishes(){
+  const arr = Object.entries(wishesData).sort((a,b) => b[1].ts - a[1].ts);
+  wishEmpty.classList.toggle("hidden", arr.length > 0);
+  wishList.innerHTML = "";
+  
+  arr.forEach(([id, m]) => {
+    const card = document.createElement("div");
+    card.className = `wish-note p-3 text-xs font-th`;
+    card.innerHTML = `
+      <div class="flex justify-between items-start gap-2 mb-1">
+        <span class="font-bold text-neutral-800">❤️ ${escapeHtml(m.name)}</span>
+        <span class="text-[9px] text-neutral-400">${new Date(m.ts).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+      </div>
+      <p class="text-neutral-600 break-words leading-relaxed">${escapeHtml(m.msg)}</p>
+      ${m.owner === ownerId ? `
+        <div class="text-right -mt-1">
+          <button class="text-[10px] text-red-400 hover:text-red-600 font-semibold" onclick="if(confirm('ลบข้อความนี้?')){WishStore.remove('${id}');}">ลบข้อความ</button>
+        </div>` : ""}
+    `;
+    wishList.appendChild(card);
+  });
+  
+  if(!document.getElementById("galleryModal").classList.contains("hidden")){
+    renderFullGallery();
+  }
+}
+
+/* ---------- 11. CENTRAL DATA CONTEXT MANAGERS -------------------------- */
+const FirebaseProvider = {
+  db: null,
+  init(){
+    try{
+      firebase.initializeApp(FIREBASE_CONFIG);
+      this.db = firebase.database();
+      connLabel.textContent = "เชื่อมต่อเรียลไทม์แล้ว";
+      
+      this.db.ref(PINS_PATH).on("value", snap => {
+        pinsData = snap.val() || {};
+        renderPins();
+      });
+      this.db.ref(WISHES_PATH).on("value", snap => {
+        wishesData = snap.val() || {};
+        renderWishes();
+      });
+      return true;
+    }catch(err){
+      console.error("Firebase Initialization Failure:", err);
+      return false;
+    }
+  }
+};
+
+const LocalFallbackProvider = {
+  LS_PINS: "perthSanta_pins_v2",
+  LS_WISHES: "perthSanta_wishes_v2",
+  bc: ("BroadcastChannel" in window) ? new BroadcastChannel("perthSantaSyncV2") : null,
+  init(){
+    connLabel.textContent = "โหมดทดลอง (ซิงก์ในเบราว์เซอร์นี้)";
+    pinsData = JSON.parse(localStorage.getItem(this.LS_PINS) || "{}");
+    wishesData = JSON.parse(localStorage.getItem(this.LS_WISHES) || "{}");
+    renderPins();
+    renderWishes();
+    
+    window.addEventListener("storage", (e) => {
+      if(e.key === this.LS_PINS) { pinsData = JSON.parse(e.newValue || "{}"); renderPins(); }
+      if(e.key === this.LS_WISHES) { wishesData = JSON.parse(e.newValue || "{}"); renderWishes(); }
+    });
+    if(this.bc){
+      this.bc.onmessage = () => {
+        pinsData = JSON.parse(localStorage.getItem(this.LS_PINS) || "{}");
+        wishesData = JSON.parse(localStorage.getItem(this.LS_WISHES) || "{}");
+        renderPins();
+        renderWishes();
+      };
+    }
+  },
+  savePins(){
+    localStorage.setItem(this.LS_PINS, JSON.stringify(pinsData));
+    renderPins();
+    if(this.bc) this.bc.postMessage("sync");
+  },
+  saveWishes(){
+    localStorage.setItem(this.LS_WISHES, JSON.stringify(wishesData));
+    renderWishes();
+    if(this.bc) this.bc.postMessage("sync");
+  }
+};
+
+const isFirebase = FirebaseProvider.init();
+const PinStore = {
+  add(pin){
+    if(isFirebase){ FirebaseProvider.db.ref(PINS_PATH).push(pin); } 
+    else {
+      const id = "p_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,5);
+      pinsData[id] = pin; LocalFallbackProvider.savePins();
+    }
+  },
+  remove(id){
+    if(isFirebase){ FirebaseProvider.db.ref(`${PINS_PATH}/${id}`).remove(); } 
+    else { delete pinsData[id]; LocalFallbackProvider.savePins(); }
+  }
+};
+
+const WishStore = {
+  add(wish){
+    if(isFirebase){ FirebaseProvider.db.ref(WISHES_PATH).push(wish); } 
+    else {
+      const id = "w_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,5);
+      wishesData[id] = wish; LocalFallbackProvider.saveWishes();
+    }
+  },
+  remove(id){
+    if(isFirebase){ FirebaseProvider.db.ref(`${WISHES_PATH}/${id}`).remove(); } 
+    else { delete wishesData[id]; LocalFallbackProvider.saveWishes(); }
+  }
+};
+
+if(!isFirebase){ LocalFallbackProvider.init(); }
+
+/* ---------- 12. RUNTIME INITS -------------------------------------------- */
+buildPositionOptions();
+buildEmojiGrid();
+copyLinkBtn.addEventListener("click", () => {
+  navigator.clipboard.writeText(window.location.href);
+  toast("คัดลอกลิงก์เรียบร้อย ส่งต่อให้เพื่อนได้เลย! 🔗");
+});
+
+function escapeHtml(str){
+    return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#39;");
+}
+
+function openGallery(){
+    galleryVisibleCount = GALLERY_PAGE_SIZE;
+    document.getElementById("galleryModal").classList.remove("hidden");
+    document.body.style.overflow="hidden";
+    renderFullGallery();
+}
+
+/************* 7282b8a0-fa77-4b71-b0db-6e6b528aefbe  *************/
+function closeGallery(){
+    document.getElementById("galleryModal").classList.add("hidden");
+    document.body.style.removeProperty("overflow");
+}
+function renderFullGallery(){
+    const container = document.getElementById("fullGalleryList");
+    const empty = document.getElementById("galleryEmptyText");
+
+    container.innerHTML = "";
+
+    const arr = Object.entries(wishesData || {})
+        .sort((a,b)=>b[1].ts-a[1].ts);
+
+    if(arr.length===0){
+        empty.classList.remove("hidden");
+        return;
+    }
+
+    empty.classList.add("hidden");
+
+    arr.slice(0, galleryVisibleCount).forEach(([id,m])=>{
+
+        const card=document.createElement("div");
+
+        card.className="bg-white border border-[var(--line)] rounded-2xl p-5 shadow-sm hover:shadow-md transition";
+
+        const time=new Date(m.ts).toLocaleDateString("th-TH",{
+            day:"2-digit",
+            month:"short",
+            hour:"2-digit",
+            minute:"2-digit"
+        });
+
+        card.innerHTML=`
+            <p class="text-sm mb-5">${escapeHtml(m.msg)}</p>
+
+            <div class="border-t pt-3 flex justify-between text-xs">
+                <span>💌 ${escapeHtml(m.name)}</span>
+                <span>${time}</span>
+            </div>
+        `;
+
+        container.appendChild(card);
+
+    });
+
+    if(arr.length > galleryVisibleCount){
+
+        const btn = document.createElement("button");
+
+        btn.className =
+            "col-span-full py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-2)] text-white font-th font-semibold";
+
+        btn.textContent =
+            `โหลดข้อความเพิ่ม (${arr.length-galleryVisibleCount} ข้อ)`;
+
+        btn.onclick = () => {
+            galleryVisibleCount += GALLERY_PAGE_SIZE;
+            renderFullGallery();
+        };
+
+        container.appendChild(btn);
+    }
+}</script>
+
+</body>
+</html>
